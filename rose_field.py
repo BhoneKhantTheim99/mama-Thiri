@@ -116,7 +116,7 @@ function makeLeaf(l){
   return c;
 }
 /* every variety is pre-painted at 12 stages of blooming, bud -> fully open */
-const F=12, SZ=384, VAR=[[352,48,3],[357,44,9],[348,50,21]];
+const F=12, SZ=256, VAR=[[352,48,3],[357,44,9],[348,50,21]];
 const sprites=VAR.map(([h,n,sd])=>[...Array(F)].map((_,i)=>makeRose(SZ,h,n,1,sd,i/(F-1))));
 const leaves=[makeLeaf(24),makeLeaf(32)];
 const petalSp=(()=>{const c=document.createElement('canvas');c.width=64;c.height=96;const g=c.getContext('2d');g.translate(32,8);
@@ -157,18 +157,34 @@ function layout(){
       roses.push({r,d,x,y:y+(rnd()-.5)*head*.25,head:head*(.85+rnd()*.35),v:(rnd()*3)|0,rot:(rnd()-.5),ph:rnd()*TAU,sh:.85+rnd()*.3,delay:Math.abs(x-W/2)/W*1.8+r*.07,lf:rnd()<.5?0:1});
     }
   }
-  pet=[...Array(40)].map(()=>({x:rnd()*W,y:rnd()*H,vy:25+rnd()*35,s:.25+rnd()*.35,ph:rnd()*TAU,rot:rnd()*TAU,vr:(rnd()-.5)*2.5}));
-  flies=[...Array(60)].map(()=>({x:rnd()*W,y:hz+rnd()*H*.5,ph:rnd()*TAU,s:10+rnd()*20}));
+  pet=[...Array(20)].map(()=>({x:rnd()*W,y:rnd()*H,vy:25+rnd()*35,s:.25+rnd()*.35,ph:rnd()*TAU,rot:rnd()*TAU,vr:(rnd()-.5)*2.5}));
+  flies=[...Array(20)].map(()=>({x:rnd()*W,y:hz+rnd()*H*.5,ph:rnd()*TAU,s:10+rnd()*20}));
   bal=[...Array(8)].map((_,i)=>({x:W*(i<4?.04+i*.045:.825+(i-4)*.045),y:H*(.1+rnd()*1.2),r:20+rnd()*20,v:16+rnd()*16,ph:rnd()*TAU,c:BC[i%5]}));
-  con=[...Array(110)].map(()=>({x:rnd()*W,y:rnd()*H,vx:0,vy:40,w:5+rnd()*6,h:9+rnd()*8,c:CC[(rnd()*CC.length)|0],rot:rnd()*TAU,vr:(rnd()-.5)*5,ph:rnd()*TAU}));
+  con=[...Array(50)].map(()=>({x:rnd()*W,y:rnd()*H,vx:0,vy:40,w:5+rnd()*6,h:9+rnd()*8,c:CC[(rnd()*CC.length)|0],rot:rnd()*TAU,vr:(rnd()-.5)*5,ph:rnd()*TAU}));
+}
+const LIVE=11; let back, prev=0;
+function buildBack(){
+  back=document.createElement('canvas'); back.width=W*DPR; back.height=H*DPR; const g=back.getContext('2d'); g.scale(DPR,DPR);
+  let cr=0;
+  for(const o of roses){
+    if(o.r>=LIVE) break;
+    if(o.r!==cr){g.globalCompositeOperation='source-atop'; g.fillStyle=fog; g.fillRect(0,hz-90,W,H); g.globalCompositeOperation='source-over'; cr=o.r;}
+    const hd=o.head, hy=o.y-hd*1.25*o.sh;
+    g.strokeStyle='#1c4620'; g.lineWidth=Math.max(1,hd*.035); g.beginPath(); g.moveTo(o.x,o.y); g.lineTo(o.x,hy); g.stroke();
+    for(const a of [-1,-Math.PI+1]){g.save(); g.translate(o.x,o.y); g.rotate(a); g.drawImage(leaves[o.lf],0,-hd*.18,hd*.7,hd*.35); g.restore();}
+    g.save(); g.translate(o.x,hy); g.scale(1,.9); g.rotate(o.rot); g.drawImage(sprites[o.v][F-1],-hd/2,-hd/2,hd,hd); g.restore();
+  }
+  g.globalCompositeOperation='source-atop'; g.globalAlpha=.22; g.fillStyle=sunG; g.fillRect(0,0,W,H);
 }
 function resize(){
-  DPR=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; hz=H*.5;
+  DPR=Math.min(devicePixelRatio||1,1); W=innerWidth; H=innerHeight; hz=H*.5;
   cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
   buildBG(); layout();
   fog=ctx.createLinearGradient(0,hz-90,0,hz+140); fog.addColorStop(0,'rgba(255,150,140,0)'); fog.addColorStop(1,'rgba(255,150,140,.065)');
   sunG=ctx.createRadialGradient(W*.68,hz,0,W*.68,hz,H*.7); sunG.addColorStop(0,'rgba(255,190,120,.9)'); sunG.addColorStop(1,'rgba(255,120,90,0)');
   vig=ctx.createRadialGradient(W/2,H*.55,H*.45,W/2,H*.55,Math.max(W,H)*.8); vig.addColorStop(0,'rgba(8,0,10,0)'); vig.addColorStop(1,'rgba(8,0,10,.55)');
+  buildBack();
+  const bc=bg.getContext('2d'); bc.fillStyle=vig; bc.fillRect(0,0,W,H);
 }
 function leaf(v,x,y,a,len){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.drawImage(leaves[v],0,-len*.25,len,len*.5);ctx.restore();}
 
@@ -206,13 +222,16 @@ function cake(t){
 }
 
 function frame(ms){
+  requestAnimationFrame(frame); if(ms-prev<31) return; prev=ms;
   const t=ms/1000, dt=Math.min(.05,t-last); last=t; mx+=(tmx-mx)*.05; gust*=.97;
   if(t>nextRip){ripple(W*(.2+Math.random()*.6),H*(.62+Math.random()*.2),t); nextRip=t+8+Math.random()*3;}
   rip=rip.filter(r=>t-r.t<6);
   if(!popped&&t>4.4){popped=1; burst(0,H,1); burst(W,H,-1);}
   ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; ctx.drawImage(bg,0,0,W,H);
-  let cr=0;
+  ctx.globalAlpha=clamp((t-.4)/2,0,1); ctx.drawImage(back,0,0,W,H); ctx.globalAlpha=1;
+  let cr=LIVE-1;
   for(const o of roses){
+    if(o.r<LIVE) continue;
     if(o.r!==cr){ctx.fillStyle=fog; ctx.fillRect(0,hz-90,W,H); cr=o.r;}        /* atmospheric haze between rows */
     const e=ease(clamp((t-.4-o.delay)/1.3,0,1)); if(e<=0) continue;
     let b=clamp((t-1.2-o.delay)/2.8,0,1); b=b*b*(3-2*b);                        /* stems rise, then the whole field opens */
@@ -229,9 +248,9 @@ function frame(ms){
     ctx.save(); ctx.translate(hx,hy); ctx.scale(1,.9); ctx.rotate(o.rot+w*.12);
     {const sz=hd*Math.min(e,1.1), fi=b*(F-1), i=Math.min(F-2,Math.floor(fi)), f=fi-i, sp=sprites[o.v];
       ctx.drawImage(sp[i],-sz/2,-sz/2,sz,sz);
-      if(f>.02){ctx.globalAlpha=f; ctx.drawImage(sp[i+1],-sz/2,-sz/2,sz,sz); ctx.globalAlpha=1;}} ctx.restore();
+      if(f>.02&&f<.98){ctx.globalAlpha=f; ctx.drawImage(sp[i+1],-sz/2,-sz/2,sz,sz); ctx.globalAlpha=1;}} ctx.restore();
   }
-  ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=.22+.04*Math.sin(t*.7); ctx.fillStyle=sunG; ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation='lighter';
   for(const f of flies){                                                     /* golden fireflies */
     const x=f.x+Math.sin(t*.4+f.ph)*30, y=f.y+Math.cos(t*.5+f.ph*2)*20;
     ctx.globalAlpha=Math.max(0,Math.sin(t*1.6+f.ph))*.8; ctx.drawImage(glow,x-f.s/2,y-f.s/2,f.s,f.s);
@@ -251,9 +270,8 @@ function frame(ms){
     ctx.fillStyle=c.c; ctx.fillRect(-c.w/2,-c.h/2,c.w,c.h); ctx.restore();
   }
   for(const b of bal){b.y-=b.v*dt; if(b.y<-b.r*3-100){b.y=H+b.r*3+100;} ctx.globalAlpha=.94*ca; balloon(b,t);}
-  ctx.globalAlpha=1; ctx.fillStyle=vig; ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=1;
   cake(t); bunting(t);
-  requestAnimationFrame(frame);
 }
 addEventListener('resize',resize);
 const BC=[['#ff7d86','#a3111f'],['#ffd3d6','#e58a97'],['#ffe7a8','#c98f2a'],['#fff3e6','#d9b9a6'],['#ff5a66','#7a0a18']];
@@ -267,7 +285,7 @@ function balloon(b,t){
   ctx.fillStyle=b.c[1]; ctx.beginPath(); ctx.moveTo(0,r*.98); ctx.lineTo(-5,r*1.18); ctx.lineTo(5,r*1.18); ctx.fill();
   ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(-r*.32,-r*.42,r*.13,r*.24,.5,0,TAU); ctx.fill(); ctx.restore();
 }
-function burst(x,y,dx){for(let i=0;i<40;i++){const c=con[(Math.random()*con.length)|0]; c.x=x+(Math.random()-.5)*60; c.y=y; c.vx=dx*(150+Math.random()*250)+(Math.random()-.5)*220; c.vy=-(220+Math.random()*330);}}
+function burst(x,y,dx){for(let i=0;i<16;i++){const c=con[(Math.random()*con.length)|0]; c.x=x+(Math.random()-.5)*60; c.y=y; c.vx=dx*(150+Math.random()*250)+(Math.random()-.5)*220; c.vy=-(220+Math.random()*330);}}
 function ripple(x,y,t){                                                     /* a wave of blooming crosses the field */
   rip.push({x,y,t}); burst(x,y,0);
   for(let i=0;i<16;i++){const p=pet[(Math.random()*pet.length)|0]; p.x=x+(Math.random()-.5)*160; p.y=y-Math.random()*40; p.vy=-90-Math.random()*90;}
