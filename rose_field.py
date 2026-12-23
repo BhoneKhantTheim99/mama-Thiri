@@ -45,10 +45,12 @@ canvas{display:block;width:100%;height:100%}
 #s{margin:0;font:300 clamp(17px,2vw,25px)/1.4 'Jost',sans-serif;letter-spacing:.06em;color:#ffdcae;animation-delay:5.4s}
 #m{text-wrap:balance;margin:1.1em auto 0;max-width:32em;font:300 clamp(14px,1.45vw,18px)/1.65 'Jost',sans-serif;animation-delay:6.2s}
 #hint{position:absolute;bottom:8px;width:100%;text-align:center;font:300 13px 'Jost',sans-serif;color:#ffe6df;pointer-events:none;text-shadow:0 1px 6px #000;animation-delay:9s}
+#song{pointer-events:auto;cursor:pointer;margin-top:4px;padding:.55em 1.4em;border:1px solid #ffdcae;border-radius:99px;background:rgba(40,8,45,.55);color:#fff5ec;font:400 15px 'Jost',sans-serif}
+#song:hover{background:rgba(120,30,70,.7)}
 @media (prefers-reduced-motion:reduce){.rv{animation:none;opacity:1}}
 </style></head><body>
 <canvas id="c"></canvas>
-<div id="ov"><p id="e" class="rv">Happy birthday to you,</p><h1 id="n" class="rv"></h1><p id="s" class="rv"></p><p id="m" class="rv"></p></div>
+<div id="ov"><p id="e" class="rv">Happy birthday to you,</p><h1 id="n" class="rv"></h1><p id="s" class="rv"></p><p id="m" class="rv"></p><div class="rv" style="animation-delay:7s"><button id="song" type="button">♪ Play the birthday song</button></div></div>
 <div id="hint" class="rv">tap the cake to make a wish, or anywhere to bloom the roses</div>
 <script>
 const NAME=__NAME__, MSG=__MSG__, SUB=__SUB__;
@@ -270,6 +272,33 @@ function ripple(x,y,t){                                                     /* a
   rip.push({x,y,t}); burst(x,y,0);
   for(let i=0;i<16;i++){const p=pet[(Math.random()*pet.length)|0]; p.x=x+(Math.random()-.5)*160; p.y=y-Math.random()*40; p.vy=-90-Math.random()*90;}
 }
+/* ---------- birthday song, played as a music box (no audio file needed) ---------- */
+const btn=document.getElementById('song'); let ac=null, playing=false, endT, started=false;
+const TUNE=[[392,.75],[392,.25],[440,1],[392,1],[523.25,1],[493.88,2],
+ [392,.75],[392,.25],[440,1],[392,1],[587.33,1],[523.25,2],
+ [392,.75],[392,.25],[783.99,1],[659.25,1],[523.25,1],[493.88,1],[440,2],
+ [698.46,.75],[698.46,.25],[659.25,1],[523.25,1],[587.33,1],[523.25,2.5]];
+function stopSong(){clearTimeout(endT); if(ac) ac.close(); ac=null; playing=false; btn.textContent='♪ Play the birthday song';}
+function playSong(){
+  stopSong(); const A=window.AudioContext||window.webkitAudioContext; if(!A) return;
+  ac=new A(); ac.resume(); playing=started=true; btn.textContent='Stop the song';
+  let at=ac.currentTime+.1; const beat=.52;
+  for(let round=0;round<2;round++){
+    for(const [f,d] of TUNE){
+      for(const [m,v] of [[1,.22],[2,.06],[.5,.07]]){
+        const o=ac.createOscillator(), g=ac.createGain(); o.type=m<1?'sine':'triangle'; o.frequency.value=f*m;
+        g.gain.setValueAtTime(0,at); g.gain.linearRampToValueAtTime(v,at+.015); g.gain.exponentialRampToValueAtTime(.001,at+d*beat+.45);
+        o.connect(g).connect(ac.destination); o.start(at); o.stop(at+d*beat+.5);
+      }
+      at+=d*beat;
+    }
+    at+=beat*1.5;
+  }
+  endT=setTimeout(stopSong,(at-ac.currentTime+.5)*1000);
+}
+btn.addEventListener('pointerdown',e=>e.stopPropagation());
+btn.addEventListener('click',()=>playing?stopSong():playSong());
+addEventListener('click',e=>{if(!started&&e.target!==btn) playSong();});   /* first tap anywhere starts it */
 addEventListener('pointerdown',e=>{const {u,x,y}=cakeBox();
   if(Math.abs(e.clientX-x)<u*.7&&e.clientY>y-u){out=last; burst(x,y-u*.6,0);} else ripple(e.clientX,e.clientY,last);});
 addEventListener('pointermove',e=>{tmx=(e.clientX/W-.5)*2; gust=Math.min(2,gust+Math.abs(e.movementX||0)*.01);});
